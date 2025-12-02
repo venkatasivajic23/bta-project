@@ -1,0 +1,1424 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Organ Donation DApp</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 0; background: #0f172a; color: #e2e8f0; }
+    nav { padding: 16px 20px; background: #111827; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #1f2937; }
+    nav .nav-title { font-size: 18px; margin: 0; font-weight: 700; }
+    nav .nav-links { display: flex; gap: 24px; align-items: center; }
+    nav .nav-links a { color: #94a3b8; text-decoration: none; cursor: pointer; padding: 8px 12px; border-bottom: 2px solid transparent; transition: all 0.2s; }
+    nav .nav-links a:hover { color: #e2e8f0; }
+    nav .nav-links a.active { color: #60a5fa; border-bottom-color: #60a5fa; }
+    nav .nav-right { display: flex; gap: 8px; align-items: center; }
+    /* Hide all views by default */
+    .view-section { display: none !important; }
+    /* Only show the active view */
+    .view-section.active { display: block !important; animation: fadeIn 0.3s ease-in-out; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .container { max-width: 960px; margin: 24px auto; padding: 0 16px; }
+    .card { background: #0b1220; border: 1px solid #1f2937; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .col { flex: 1 1 300px; }
+    input, select { background: #0b1220; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; padding: 10px 12px; width: 100%; box-sizing: border-box; }
+    button { background: #2563eb; color: white; border: 0; border-radius: 8px; padding: 10px 12px; cursor: pointer; }
+    button.secondary { background: #334155; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    label { display: block; font-size: 12px; color: #94a3b8; margin-bottom: 6px; }
+    .muted { color: #94a3b8; font-size: 12px; }
+    .row .button-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    .status-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; border:1px solid rgba(255,255,255,0.08); }
+    .status-pending { background:#f59e0b22; color:#fbbf24; }
+    .status-verified { background:#3b82f622; color:#60a5fa; }
+    .status-matched { background:#a855f722; color:#c084fc; }
+    .status-completed { background:#10b98122; color:#34d399; }
+    .status-unknown { background:#47556922; color:#94a3b8; }
+    .small { font-size: 12px; }
+    .inline { display: inline-flex; align-items: center; gap: 8px; }
+    .spacer { height: 8px; }
+    .danger { background:#ef4444; }
+    .success { background:#16a34a; }
+    .info { background:#334155; }
+    .grid { display:grid; grid-template-columns: repeat(auto-fit,minmax(280px,1fr)); gap: 12px; }
+    .right { text-align: right; }
+    .address { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+
+    /* Notifications (PUSH-like) */
+    .notif-btn { background:#6d28d9; }
+    .notif-panel {
+      position: fixed; top: 64px; right: 16px; width: 360px; max-width: 90vw;
+      background: #1f1440; color: #f5f3ff; border: 1px solid #6b21a8; border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35); padding: 12px; display: none; z-index: 1000;
+    }
+    .notif-header { display:flex; align-items:center; justify-content: space-between; padding: 8px 6px; }
+    .notif-title { font-weight: 700; color:#e9d5ff; }
+    .notif-close { background:#4c1d95; }
+    .notif-list { display:flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow:auto; margin: 8px 0; }
+    .notif-card { background:#2a1b58; border:1px solid #7c3aed; border-radius: 10px; padding: 10px; }
+    .notif-card h4 { margin: 0 0 6px 0; font-size: 13px; color:#f5f3ff; }
+    .notif-card p { margin: 0; font-size: 12px; color:#ddd6fe; }
+    /* Tables */
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #334155; padding: 8px; font-size: 12px; }
+    th { color: #c084fc; background: #1f1440; text-align: left; }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.12.2/dist/ethers.umd.min.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <nav>
+    <div class="nav-title">Organ Donation DApp</div>
+    <div class="nav-links">
+      <a id="nav-reg" class="active">Registration</a>
+      <a id="nav-dash">Dashboard</a>
+      <a id="nav-admin" style="display:none;">Admin Panel</a>
+    </div>
+    <div class="nav-right">
+      <span id="userAddress" class="address" style="color: #60a5fa;"></span>
+      <button id="notifBtn" class="notif-btn">🔔 Notifications</button>
+      <button id="helpBtn" class="secondary">Help / Guide</button>
+      <button id="connectBtn">Connect Wallet</button>
+    </div>
+  </nav>
+
+  <div class="container">
+    <!-- Registration View -->
+    <div id="view-registration" class="view-section active">
+      <div class="card" id="registrationCard">
+      <h3>Registration</h3>
+      <div class="spacer"></div>
+      <div class="grid">
+        <div>
+          <h4>Donor</h4>
+          <div class="row">
+            <div class="col">
+              <label>Blood Type</label>
+              <select id="donorBloodType">
+                <option value="A+">A+</option>
+                <option value="A-">A-</option>
+                <option value="B+">B+</option>
+                <option value="B-">B-</option>
+                <option value="AB+">AB+</option>
+                <option value="AB-">AB-</option>
+                <option value="O+">O+</option>
+                <option value="O-">O-</option>
+              </select>
+            </div>
+            <div class="col">
+              <label>Organ</label>
+              <select id="donorOrgan">
+                <option>Kidney</option>
+                <option>Liver</option>
+                <option>Heart</option>
+                <option>Lung</option>
+                <option>Pancreas</option>
+              </select>
+            </div>
+          </div>
+          <div class="spacer"></div>
+          <div class="row">
+            <div class="col">
+              <label>Full Name</label>
+              <input id="donorFullName" placeholder="Jane Doe" />
+            </div>
+            <div class="col">
+              <label>Contact (Phone/Email)</label>
+              <input id="donorContact" placeholder="jane@example.com / +1 555-1234" />
+            </div>
+          </div>
+          <div class="spacer"></div>
+          <div class="muted small">Data Hash (auto): <span id="donorHashPreview" class="address"></span></div>
+          <div class="spacer"></div>
+          <button id="registerDonorBtn">Register as Donor</button>
+        </div>
+
+        <div>
+          <h4>Recipient</h4>
+          <div class="row">
+            <div class="col">
+              <label>Blood Type</label>
+              <select id="recBloodType">
+                <option value="A+">A+</option>
+                <option value="A-">A-</option>
+                <option value="B+">B+</option>
+                <option value="B-">B-</option>
+                <option value="AB+">AB+</option>
+                <option value="AB-">AB-</option>
+                <option value="O+">O+</option>
+                <option value="O-">O-</option>
+              </select>
+            </div>
+            <div class="col">
+              <label>Organ Needed</label>
+              <select id="recOrgan">
+                <option>Kidney</option>
+                <option>Liver</option>
+                <option>Heart</option>
+                <option>Lung</option>
+                <option>Pancreas</option>
+              </select>
+            </div>
+          </div>
+          <div class="spacer"></div>
+          <div class="row">
+            <div class="col">
+              <label>Urgency Level (1-10)</label>
+              <input id="recUrgency" type="number" min="1" max="10" value="5" />
+            </div>
+          </div>
+          <div class="spacer"></div>
+          <div class="row">
+            <div class="col">
+              <label>Full Name</label>
+              <input id="recFullName" placeholder="John Smith" />
+            </div>
+            <div class="col">
+              <label>Contact (Phone/Email)</label>
+              <input id="recContact" placeholder="john@example.com / +1 555-9876" />
+            </div>
+          </div>
+          <div class="spacer"></div>
+          <div class="muted small">Data Hash (auto): <span id="recHashPreview" class="address"></span></div>
+          <div class="spacer"></div>
+          <button id="registerRecipientBtn">Register as Recipient</button>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <div id="regMsg" class="muted small"></div>
+    </div>
+    </div>
+
+    <!-- Dashboard View -->
+    <div id="view-dashboard" class="view-section">
+      <div class="card">
+        <div class="row" style="align-items: center;">
+          <div class="col">
+            <div class="muted small">Connected account</div>
+            <div id="account" class="address">-</div>
+          </div>
+          <div class="col">
+            <div class="muted small">Role</div>
+            <div id="role">-</div>
+          </div>
+          <div class="col right">
+            <div class="muted small">Token Balance</div>
+            <div id="tokenBalance">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid">
+      <div class="card">
+        <h3>Dashboard</h3>
+        <div class="spacer"></div>
+        <div class="row">
+          <div class="col">
+            <label>Donor ID</label>
+            <input id="donorLookupId" placeholder="e.g. 1" />
+          </div>
+          <div class="col">
+            <label>&nbsp;</label>
+            <div class="button-group">
+              <button id="checkDonorBtn" class="secondary">Check Donor</button>
+              <button id="findMatchBtn">Find Match</button>
+            </div>
+          </div>
+        </div>
+        <div class="spacer"></div>
+        <div id="donorInfo" class="small">Status: <span id="donorStatus" class="status-badge status-unknown">Unknown</span>
+          <div class="spacer"></div>
+          <div id="donorPII" class="muted small"></div>
+        </div>
+        <div class="spacer"></div>
+        <div class="row">
+          <div class="col">
+            <label>Recipient ID</label>
+            <input id="recipientLookupId" placeholder="e.g. 1" />
+          </div>
+          <div class="col">
+            <label>&nbsp;</label>
+            <div class="button-group">
+              <button id="checkRecipientBtn" class="secondary">Check Recipient</button>
+            </div>
+          </div>
+        </div>
+        <div class="spacer"></div>
+        <div id="recipientInfo" class="small">Status: <span id="recipientStatus" class="status-badge status-unknown">Unknown</span>
+          <div class="spacer"></div>
+          <div id="recipientPII" class="muted small"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>My Rewards</h3>
+        <div class="muted small">Token Balance: <span id="tokenBalance2">0</span></div>
+        <div class="spacer"></div>
+        <div class="row">
+          <div class="col">
+            <label>Amount</label>
+            <input id="redeemAmount" placeholder="e.g. 50" />
+          </div>
+          <div class="col">
+            <label>&nbsp;</label>
+            <button id="redeemBtn">Redeem Tokens</button>
+          </div>
+        </div>
+        <div class="spacer"></div>
+        <div id="redeemMsg" class="muted small"></div>
+      </div>
+    </div>
+    </div>
+
+    <!-- Admin Panel View -->
+    <div id="view-admin" class="view-section">
+      <div class="card" id="adminCard">
+        <h3>Medical Board</h3>
+        <div class="muted small">For demo: visible to all. Only verifiers can execute.</div>
+        <div class="spacer"></div>
+        <div class="row">
+          <div class="col">
+            <label>ID</label>
+            <input id="adminId" placeholder="Enter ID" />
+          </div>
+        </div>
+        <div class="spacer"></div>
+        <div class="button-group">
+          <button id="verifyDonorBtn">Verify Donor</button>
+          <button id="verifyRecipientBtn">Verify Recipient</button>
+          <button id="completeDonationBtn" class="success">Complete Donation (Surgery Successful)</button>
+        </div>
+        <div class="spacer"></div>
+        <div id="adminMsg" class="muted small"></div>
+        <div class="spacer"></div>
+        <div id="adminOnlySection">
+          <h4>Decentralized Access</h4>
+          <div class="row">
+            <div class="col">
+              <label>New Verifier Address</label>
+              <input id="newVerifierAddress" placeholder="0x..." />
+            </div>
+            <div class="col">
+              <label>&nbsp;</label>
+              <button id="addVerifierBtn">Authorize Verifier</button>
+            </div>
+          </div>
+          <div class="spacer"></div>
+        </div>
+        <h4>Live Waitlist Monitoring</h4>
+        <div class="spacer"></div>
+        <div class="button-group">
+          <button id="refreshWaitlistBtn" class="secondary">Refresh Waitlist</button>
+        </div>
+        <div class="spacer"></div>
+        <div class="row">
+          <div class="col">
+            <div class="muted small">Pending Donors</div>
+            <div class="spacer"></div>
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Blood Type</th>
+                  <th>Organ</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="pendingDonorsBody"></tbody>
+            </table>
+          </div>
+          <div class="col">
+            <div class="muted small">Pending Recipients</div>
+            <div class="spacer"></div>
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Blood Type</th>
+                  <th>Organ</th>
+                  <th>Urgency</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="pendingRecipientsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notifications Panel (PUSH-like) -->
+  <div id="notifPanel" class="notif-panel">
+    <div class="notif-header">
+      <div class="notif-title">Notifications</div>
+      <button id="notifCloseBtn" class="notif-close">Close</button>
+    </div>
+    <div id="pushNotificationsList" class="notif-list"></div>
+  </div>
+  <!-- Help Modal -->
+  <div id="helpModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.85); z-index:1100;">
+    <div style="max-width:600px; margin:60px auto; background:#0b1220; border:1px solid #334155; padding:24px; border-radius:16px; color:#e2e8f0;">
+      <h2 style="margin-top:0;">How It Works</h2>
+      <ol style="font-size:14px; line-height:1.5;">
+        <li>Register as Donor or Recipient (data stored privately on IPFS, only CID on-chain).</li>
+        <li>Wait for Admin / authorized Verifier to verify your record (Status becomes Verified).</li>
+        <li>Donor clicks Find Match (selects highest urgency verified recipient with same blood & organ).</li>
+        <li>Verifier marks surgery completion (Complete Donation) – donor receives reward tokens.</li>
+        <li>Donor can Redeem tokens (simulated benefits) at any time.</li>
+        <li>Notifications panel shows real-time events (registration, match, completion, redemption).</li>
+        <li>Admin can authorize new verifier addresses for decentralized operation.</li>
+      </ol>
+      <button id="helpCloseBtn" style="margin-top:16px; background:#334155;">Close</button>
+    </div>
+  </div>
+
+<script>
+/* global ethers */
+// Frontend logic for OrganDonation
+
+// ===== Status Helpers =====
+const Status = {
+  0: { label: 'Pending', cls: 'status-pending' },
+  1: { label: 'Verified', cls: 'status-verified' },
+  2: { label: 'Matched', cls: 'status-matched' }, // purple in CSS
+  3: { label: 'Completed', cls: 'status-completed' },
+};
+
+function getStatusLabel(code) {
+  return (Status[Number(code)]?.label) || 'Unknown';
+}
+function getStatusClass(code) {
+  return (Status[Number(code)]?.cls) || 'status-unknown';
+}
+
+// ===== Minimal ABI (only what we call/read) =====
+const ABI = [
+  // views
+  {
+    inputs: [{ name: 'account', type: 'address' }],
+    name: 'balanceOf',
+    outputs: [{ name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  {
+    inputs: [{ name: '', type: 'uint256' }],
+    name: 'donors',
+    outputs: [
+      { name: 'id', type: 'uint256' },
+      { name: 'bloodType', type: 'string' },
+      { name: 'organ', type: 'string' },
+      { name: 'status', type: 'uint8' },
+      { name: 'walletAddress', type: 'address' },
+      { name: 'ipfsCid', type: 'string' }
+    ],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  {
+    inputs: [{ name: '', type: 'uint256' }],
+    name: 'recipients',
+    outputs: [
+      { name: 'id', type: 'uint256' },
+      { name: 'bloodType', type: 'string' },
+      { name: 'organNeeded', type: 'string' },
+      { name: 'urgencyLevel', type: 'uint8' },
+      { name: 'status', type: 'uint8' },
+      { name: 'walletAddress', type: 'address' },
+      { name: 'ipfsCid', type: 'string' }
+    ],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  {
+    inputs: [{ name: '', type: 'address' }],
+    name: 'verifiers',
+    outputs: [{ name: '', type: 'bool' }],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  { inputs: [], name: 'admin', outputs: [{ type: 'address' }], stateMutability: 'view', type: 'function' },
+  { inputs: [], name: 'nextDonorId', outputs: [{ type: 'uint256' }], stateMutability: 'view', type: 'function' },
+  { inputs: [], name: 'nextRecipientId', outputs: [{ type: 'uint256' }], stateMutability: 'view', type: 'function' },
+  { inputs: [{ name: '', type: 'address' }], name: 'donorIdByWallet', outputs: [{ type: 'uint256' }], stateMutability: 'view', type: 'function' },
+  { inputs: [{ name: '', type: 'address' }], name: 'recipientIdByWallet', outputs: [{ type: 'uint256' }], stateMutability: 'view', type: 'function' },
+
+  // actions
+  {
+    inputs: [
+      { name: 'bloodType', type: 'string' },
+      { name: 'organ', type: 'string' },
+      { name: 'ipfsCid', type: 'string' }
+    ],
+    name: 'registerDonor',
+    outputs: [{ name: 'donorId', type: 'uint256' }],
+    stateMutability: 'nonpayable',
+    type: 'function'
+  },
+  {
+    inputs: [
+      { name: 'bloodType', type: 'string' },
+      { name: 'organNeeded', type: 'string' },
+      { name: 'urgencyLevel', type: 'uint8' },
+      { name: 'ipfsCid', type: 'string' }
+    ],
+    name: 'registerRecipient',
+    outputs: [{ name: 'recipientId', type: 'uint256' }],
+    stateMutability: 'nonpayable',
+    type: 'function'
+  },
+  {
+    inputs: [{ name: 'donorId', type: 'uint256' }],
+    name: 'verifyDonor',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function'
+  },
+  {
+    inputs: [{ name: 'recipientId', type: 'uint256' }],
+    name: 'verifyRecipient',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function'
+  },
+  {
+    inputs: [{ name: 'account', type: 'address' }],
+    name: 'addVerifier',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function'
+  },
+  {
+    inputs: [{ name: 'donorId', type: 'uint256' }],
+    name: 'completeDonation',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function'
+  },
+  {
+    inputs: [{ name: 'amount', type: 'uint256' }],
+    name: 'redeemTokens',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function'
+  },
+  {
+    inputs: [{ name: 'donorId', type: 'uint256' }],
+    name: 'matchOrgan',
+    outputs: [{ name: 'recipientId', type: 'uint256' }],
+    stateMutability: 'nonpayable',
+    type: 'function'
+  },
+
+  // events
+  { anonymous: false, inputs: [
+      { indexed: true, name: 'donorId', type: 'uint256' },
+      { indexed: true, name: 'wallet', type: 'address' },
+      { indexed: false, name: 'ipfsCid', type: 'string' }
+    ], name: 'DonorRegistered', type: 'event' },
+  { anonymous: false, inputs: [
+      { indexed: true, name: 'recipientId', type: 'uint256' },
+      { indexed: true, name: 'wallet', type: 'address' },
+      { indexed: false, name: 'ipfsCid', type: 'string' }
+    ], name: 'RecipientRegistered', type: 'event' },
+  { anonymous: false, inputs: [
+      { indexed: true, name: 'user', type: 'address' },
+      { indexed: false, name: 'amount', type: 'uint256' }
+    ], name: 'TokensRedeemed', type: 'event' },
+  { anonymous: false, inputs: [
+      { indexed: true, name: 'donorId', type: 'uint256' },
+      { indexed: true, name: 'recipientId', type: 'uint256' },
+      { indexed: false, name: 'donorWallet', type: 'address' },
+      { indexed: false, name: 'recipientWallet', type: 'address' }
+    ], name: 'MatchFound', type: 'event' },
+];
+
+const CONTRACT_ADDRESS = '0x35e2fe739bDAAC70152b6d9af225E4065f8b3b00';
+const SEPOLIA_CHAIN_ID = '0xaa36a7'; // Chain ID 11155111
+let provider, signer, contract, currentAccount;
+let contractAdminAddress = null; // Will be fetched from contract
+
+async function ensureContract() {
+  // Safety check: ensure correct network before transactions
+  await checkAndSwitchNetwork();
+  if (!provider) provider = new ethers.BrowserProvider(window.ethereum);
+  if (!signer) signer = await provider.getSigner();
+  // Only create contract instance if it doesn't exist
+  if (!contract) {
+    contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+  }
+  return contract;
+}
+
+function setBadge(el, statusCode) {
+  el.className = 'status-badge ' + getStatusClass(statusCode);
+  el.textContent = getStatusLabel(statusCode);
+}
+
+async function updateBalance() {
+  try {
+    if (!contract || !currentAccount) return;
+    console.log('Fetching balance for:', currentAccount);
+    const bal = await contract.balanceOf(currentAccount);
+    console.log('Balance received:', bal.toString());
+
+    document.getElementById('tokenBalance').textContent = bal.toString();
+    const el2 = document.getElementById('tokenBalance2');
+    if (el2) el2.textContent = bal.toString();
+  } catch (e) {
+    console.warn('Balance fetch error:', e);
+  }
+}
+
+async function refreshRole() {
+  try {
+    if (!contract || !currentAccount) return;
+    
+    // Fetch admin address from contract if not yet loaded
+    if (!contractAdminAddress) {
+      contractAdminAddress = (await contract.admin()).toLowerCase();
+      console.log('Contract admin:', contractAdminAddress);
+    }
+    
+    const isVerifier = await contract.verifiers(currentAccount);
+    const roleEl = document.getElementById('role');
+    const isAdmin = currentAccount.toLowerCase() === contractAdminAddress;
+    console.log('Current account:', currentAccount.toLowerCase());
+    console.log('Is admin?', isAdmin);
+    
+    roleEl.textContent = isAdmin ? (isVerifier ? 'Admin + Verifier' : 'Admin') : (isVerifier ? 'Verifier' : 'User');
+
+    // Show navbar link for both admins and verifiers
+    const navAdmin = document.getElementById('nav-admin');
+    if (navAdmin) {
+      // Use removeProperty to let CSS handle the display (flex item)
+      if (isAdmin || isVerifier) {
+        navAdmin.style.removeProperty('display'); // Show for Verifiers too
+      } else {
+        navAdmin.style.display = 'none';
+      }
+      console.log('Admin nav display updated. Is Admin:', isAdmin, 'Is Verifier:', isVerifier);
+    }
+    
+    // Hide 'Authorize Verifier' section for non-admins
+    const adminSection = document.getElementById('adminOnlySection');
+    if (adminSection) {
+      // Only show if the user is the ACTUAL contract Admin (not just a verifier)
+      if (isAdmin) {
+        adminSection.style.display = 'block';
+      } else {
+        adminSection.style.display = 'none';
+      }
+    }
+    
+    // If neither admin nor verifier is currently viewing admin panel, redirect to dashboard
+    const viewAdmin = document.getElementById('view-admin');
+    if (!isAdmin && !isVerifier && viewAdmin && viewAdmin.classList.contains('active')) {
+      switchView('view-dashboard');
+    }
+  } catch (e) { console.warn('role error', e); }
+}
+
+async function verifyDonorAction(id) {
+  try {
+    await ensureContract();
+    const tx = await contract.verifyDonor(ethers.toBigInt(id));
+    const r = await tx.wait();
+    setAdminMsg(`verifyDonor tx: ${r?.hash || tx.hash}`);
+  } catch (e) { setAdminMsg(errorMessage(e)); }
+}
+
+async function verifyRecipientAction(id) {
+  try {
+    await ensureContract();
+    const tx = await contract.verifyRecipient(ethers.toBigInt(id));
+    const r = await tx.wait();
+    setAdminMsg(`verifyRecipient tx: ${r?.hash || tx.hash}`);
+  } catch (e) { setAdminMsg(errorMessage(e)); }
+}
+
+async function completeDonationAction(id) {
+  try {
+    await ensureContract();
+    const tx = await contract.completeDonation(ethers.toBigInt(id));
+    const r = await tx.wait();
+    setAdminMsg(`completeDonation tx: ${r?.hash || tx.hash}`);
+    await updateBalance();
+  } catch (e) { setAdminMsg(errorMessage(e)); }
+}
+
+async function matchOrganAction(id) {
+  try {
+    if (!id) {
+      alert('Please enter a Donor ID');
+      return;
+    }
+    
+    await ensureContract();
+    console.log('Attempting to match donor ID:', id);
+    
+    // Check donor status before attempting match
+    const donor = await contract.donors(ethers.toBigInt(id));
+    console.log('Donor details:', {
+      id: donor.id.toString(),
+      bloodType: donor.bloodType,
+      organ: donor.organ,
+      status: donor.status.toString(),
+      statusLabel: getStatusLabel(donor.status)
+    });
+    
+    if (donor.status.toString() !== '1') { // 1 = Verified
+      alert('Error: Donor must be Verified before matching.\nCurrent status: ' + getStatusLabel(donor.status) + '\n\nPlease verify the donor in Admin Panel first.');
+      return;
+    }
+    
+    // Check if there are any verified recipients with matching blood type and organ
+    const nextRecipId = await contract.nextRecipientId();
+    let foundVerifiedRecipient = false;
+    
+    console.log('Checking recipients for match...');
+    for (let i = 1; i < nextRecipId; i++) {
+      const recip = await contract.recipients(i);
+      if (recip.bloodType === donor.bloodType && 
+          recip.organNeeded === donor.organ && 
+          recip.status.toString() === '1') { // Verified
+        foundVerifiedRecipient = true;
+        console.log('Found verified matching recipient:', {
+          id: recip.id.toString(),
+          bloodType: recip.bloodType,
+          organ: recip.organNeeded,
+          urgency: recip.urgencyLevel.toString()
+        });
+      }
+    }
+    
+    if (!foundVerifiedRecipient) {
+      alert('No verified recipients found with matching Blood Type (' + donor.bloodType + ') and Organ (' + donor.organ + ').\n\nPlease verify a matching recipient in Admin Panel first.');
+      return;
+    }
+    
+    console.log('Prerequisites met. Calling contract.matchOrgan()...');
+    const tx = await contract.matchOrgan(ethers.toBigInt(id));
+    console.log('Transaction sent:', tx.hash);
+    const r = await tx.wait();
+    console.log('Transaction confirmed');
+    
+    // Parse the MatchFound event to get recipient ID
+    let recipientId = null;
+    for (const log of r.logs) {
+      try {
+        const parsed = contract.interface.parseLog(log);
+        if (parsed?.name === 'MatchFound') {
+          recipientId = parsed.args.recipientId?.toString();
+          console.log('Match found! Recipient ID:', recipientId);
+          break;
+        }
+      } catch (_) {}
+    }
+    
+    const msg = recipientId 
+      ? `✅ Match successful!\n\nDonor #${id} matched with Recipient #${recipientId}\n\nTransaction: ${r.hash.substring(0, 10)}...`
+      : `Match completed. Tx: ${r?.hash || tx.hash}`;
+    
+    alert(msg);
+    
+    // Refresh the donor info to show updated status
+    await checkDonor();
+    
+  } catch (e) { 
+    console.error('Match error:', e);
+    const errorMsg = e.reason || e.message || e.toString();
+    alert('❌ Match failed:\n\n' + errorMsg + '\n\nCheck browser console (F12) for details.');
+  }
+}
+
+async function redeemTokensAction() {
+  try {
+    await ensureContract();
+    const amtStr = (document.getElementById('redeemAmount').value || '').trim();
+    const amt = BigInt(amtStr);
+    const tx = await contract.redeemTokens(amt);
+    const r = await tx.wait();
+    setRedeemMsg(`redeemTokens tx: ${r?.hash || tx.hash}`);
+  } catch (e) { setRedeemMsg(errorMessage(e)); }
+}
+
+function setAdminMsg(msg) { document.getElementById('adminMsg').textContent = msg || ''; }
+function setRedeemMsg(msg) { document.getElementById('redeemMsg').textContent = msg || ''; }
+function setRegMsg(msg) { const el = document.getElementById('regMsg'); if (el) el.textContent = msg || ''; }
+
+function errorMessage(e) {
+  const m = e?.reason || e?.error?.reason || e?.data?.message || e?.message || String(e);
+  return m;
+}
+
+// ===== IPFS Helpers =====
+const PINATA_JWT = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySW5mb3JtYXRpb24iOnsiaWQiOiIxYWI4MDBjYi1iNGJkLTQ3YzMtYjY0NC0yMzRkODM4NjNmMzEiLCJlbWFpbCI6InlhcnJhbWFuZW5pZGlsZWVwQGdtYWlsLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJwaW5fcG9saWN5Ijp7InJlZ2lvbnMiOlt7ImRlc2lyZWRSZXBsaWNhdGlvbkNvdW50IjoxLCJpZCI6IkZSQTEifSx7ImRlc2lyZWRSZXBsaWNhdGlvbkNvdW50IjoxLCJpZCI6Ik5ZQzEifV0sInZlcnNpb24iOjF9LCJtZmFfZW5hYmxlZCI6ZmFsc2UsInN0YXR1cyI6IkFDVElWRSJ9LCJhdXRoZW50aWNhdGlvblR5cGUiOiJzY29wZWRLZXkiLCJzY29wZWRLZXlLZXkiOiJhZWNlM2ZlYzc3MmQyNTE1YjliOCIsInNjb3BlZEtleVNlY3JldCI6IjExM2UzZjhkNjE4ZDBmZWNjYTczYTM0NjBlMTkxYjcwN2VmMWNhODhjODA2MTI1YTAyNTAxY2JiZmZhZjAyZTAiLCJleHAiOjE3OTU1ODg4MDV9.F6Z5X2W3Idzt3SjiEI8UJWu6gvl0wTw0mf3OIIkKEDs'; // Replace with your Pinata JWT before production
+//113e3f8d618d0fecca73a3460e191b707ef1ca88c806125a02501cbbffaf02e0
+//aece3fec772d2515b9b8
+//eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySW5mb3JtYXRpb24iOnsiaWQiOiIxYWI4MDBjYi1iNGJkLTQ3YzMtYjY0NC0yMzRkODM4NjNmMzEiLCJlbWFpbCI6InlhcnJhbWFuZW5pZGlsZWVwQGdtYWlsLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJwaW5fcG9saWN5Ijp7InJlZ2lvbnMiOlt7ImRlc2lyZWRSZXBsaWNhdGlvbkNvdW50IjoxLCJpZCI6IkZSQTEifSx7ImRlc2lyZWRSZXBsaWNhdGlvbkNvdW50IjoxLCJpZCI6Ik5ZQzEifV0sInZlcnNpb24iOjF9LCJtZmFfZW5hYmxlZCI6ZmFsc2UsInN0YXR1cyI6IkFDVElWRSJ9LCJhdXRoZW50aWNhdGlvblR5cGUiOiJzY29wZWRLZXkiLCJzY29wZWRLZXlLZXkiOiJhZWNlM2ZlYzc3MmQyNTE1YjliOCIsInNjb3BlZEtleVNlY3JldCI6IjExM2UzZjhkNjE4ZDBmZWNjYTczYTM0NjBlMTkxYjcwN2VmMWNhODhjODA2MTI1YTAyNTAxY2JiZmZhZjAyZTAiLCJleHAiOjE3OTU1ODg4MDV9.F6Z5X2W3Idzt3SjiEI8UJWu6gvl0wTw0mf3OIIkKEDs
+function loadCidMap() {
+  try { return JSON.parse(localStorage.getItem('od.cidmap') || '{}'); } catch { return {}; }
+}
+function saveCidMap(map) {
+  localStorage.setItem('od.cidmap', JSON.stringify(map));
+}
+function mapCidForHash(hash32, cid) {
+  const m = loadCidMap();
+  m[String(hash32).toLowerCase()] = cid;
+  saveCidMap(m);
+}
+function getCidForHash(hash32) {
+  const m = loadCidMap();
+  return m[String(hash32).toLowerCase()];
+}
+
+async function uploadToIPFS(data) {
+  // Pin JSON to Pinata; returns { cid }
+  const res = await fetch('https://api.pinata.cloud/pinning/pinJSONToIPFS', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${PINATA_JWT}`
+    },
+    body: JSON.stringify({ pinataContent: data })
+  });
+  if (!res.ok) throw new Error(`Pinata upload failed: ${res.status}`);
+  const out = await res.json();
+  const cid = out.IpfsHash || out.Hash || out.cid || out.CID;
+  if (!cid) throw new Error('No CID returned from Pinata');
+  return { cid };
+}
+
+async function fetchJSONFromCID(cid) {
+  const gateways = [
+    `https://ipfs.io/ipfs/${cid}`,
+    `https://gateway.pinata.cloud/ipfs/${cid}`,
+  ];
+  for (const url of gateways) {
+    try {
+      const r = await fetch(url, { cache: 'no-store' });
+      if (r.ok) return await r.json();
+    } catch (_) {}
+  }
+  throw new Error('Unable to fetch IPFS JSON via public gateways');
+}
+
+async function registerDonorAction() {
+  try {
+    await ensureContract();
+    
+    // Pre-flight check: Verify user is not already registered
+    const existingId = await contract.donorIdByWallet(currentAccount);
+    if (existingId && existingId.toString() !== '0') {
+      alert('Error: You are already registered as a Donor (ID: ' + existingId + ')');
+      setRegMsg('Registration failed: Already registered as Donor #' + existingId);
+      return; // Stop execution - do NOT upload to IPFS
+    }
+    
+    const blood = document.getElementById('donorBloodType').value;
+    const organ = document.getElementById('donorOrgan').value;
+    const fullName = (document.getElementById('donorFullName').value || '').trim();
+    const contact = (document.getElementById('donorContact').value || '').trim();
+
+    const payload = { type: 'donor', fullName, contact, bloodType: blood, organ };
+    const { cid } = await uploadToIPFS(payload);
+    document.getElementById('donorHashPreview').textContent = `${cid}`;
+
+    const tx = await contract.registerDonor(blood, organ, cid);
+    const rcpt = await tx.wait();
+    // Parse event for donorId
+    let id = null;
+    try {
+      for (const log of rcpt.logs) {
+        try {
+          const parsed = contract.interface.parseLog(log);
+          if (parsed?.name === 'DonorRegistered') {
+            id = parsed.args.donorId?.toString?.() || parsed.args[0]?.toString?.();
+            break;
+          }
+        } catch (_) {}
+      }
+    } catch (_) {}
+    setRegMsg(`Donor registered. Tx: ${rcpt.hash}. ID: ${id ?? '(check events)'}`);
+  } catch (e) {
+    // Check if user rejected transaction
+    if (e.code === 'ACTION_REJECTED' || e.code === 4001) {
+      console.warn('Upload orphaned: User rejected transaction in MetaMask');
+      setRegMsg('Transaction cancelled by user');
+    } else {
+      setRegMsg(errorMessage(e));
+    }
+  }
+}
+
+async function registerRecipientAction() {
+  try {
+    await ensureContract();
+    
+    // Pre-flight check: Verify user is not already registered
+    const existingId = await contract.recipientIdByWallet(currentAccount);
+    if (existingId && existingId.toString() !== '0') {
+      alert('Error: You are already registered as a Recipient (ID: ' + existingId + ')');
+      setRegMsg('Registration failed: Already registered as Recipient #' + existingId);
+      return; // Stop execution - do NOT upload to IPFS
+    }
+    
+    const blood = document.getElementById('recBloodType').value;
+    const organ = document.getElementById('recOrgan').value;
+    const urgency = Number(document.getElementById('recUrgency').value || '1');
+    const fullName = (document.getElementById('recFullName').value || '').trim();
+    const contact = (document.getElementById('recContact').value || '').trim();
+
+    const payload = { type: 'recipient', fullName, contact, bloodType: blood, organNeeded: organ, urgencyLevel: urgency };
+    const { cid } = await uploadToIPFS(payload);
+    document.getElementById('recHashPreview').textContent = `${cid}`;
+
+    const tx = await contract.registerRecipient(blood, organ, urgency, cid);
+    const rcpt = await tx.wait();
+    // Parse event for recipientId
+    let id = null;
+    try {
+      for (const log of rcpt.logs) {
+        try {
+          const parsed = contract.interface.parseLog(log);
+          if (parsed?.name === 'RecipientRegistered') {
+            id = parsed.args.recipientId?.toString?.() || parsed.args[0]?.toString?.();
+            break;
+          }
+        } catch (_) {}
+      }
+    } catch (_) {}
+    setRegMsg(`Recipient registered. Tx: ${rcpt.hash}. ID: ${id ?? '(check events)'}`);
+  } catch (e) {
+    // Check if user rejected transaction
+    if (e.code === 'ACTION_REJECTED' || e.code === 4001) {
+      console.warn('Upload orphaned: User rejected transaction in MetaMask');
+      setRegMsg('Transaction cancelled by user');
+    } else {
+      setRegMsg(errorMessage(e));
+    }
+  }
+}
+
+async function addVerifierAction() {
+  try {
+    await ensureContract();
+    const isAdmin = currentAccount && contractAdminAddress && currentAccount.toLowerCase() === contractAdminAddress;
+    if (!isAdmin) { setAdminMsg('Only admin can add verifiers'); return; }
+    const addr = (document.getElementById('newVerifierAddress').value || '').trim();
+    if (!addr) { setAdminMsg('Enter verifier address'); return; }
+    const tx = await contract.addVerifier(addr);
+    const rcpt = await tx.wait();
+    setAdminMsg(`Verifier authorized: ${addr} (tx: ${rcpt.hash})`);
+    await refreshRole();
+  } catch (e) {
+    setAdminMsg(errorMessage(e));
+  }
+}
+
+async function checkDonor() {
+  try {
+    await ensureContract();
+    const idStr = (document.getElementById('donorLookupId').value || '').trim();
+    const d = await contract.donors(ethers.toBigInt(idStr));
+    setBadge(document.getElementById('donorStatus'), d.status);
+    
+    // Auto-refresh token balance
+    await updateBalance();
+    
+    // If verifier, try to resolve CID and fetch PII
+    try {
+      const isVerifier = await contract.verifiers(currentAccount);
+      const adminAddr = await contract.admin();
+      const isAdmin = currentAccount && adminAddr && currentAccount.toLowerCase() === adminAddr.toLowerCase();
+      if (isVerifier || isAdmin) {
+        const cid = d.ipfsCid;
+        if (cid && cid.length > 0) {
+          try {
+            const data = await fetchJSONFromCID(cid);
+            document.getElementById('donorPII').textContent = `Name: ${data.fullName || '-'} | Contact: ${data.contact || '-'}`;
+          } catch (_) {
+            document.getElementById('donorPII').textContent = 'Unable to fetch IPFS data.';
+          }
+        } else {
+          document.getElementById('donorPII').textContent = 'No CID stored.';
+        }
+      } else {
+        document.getElementById('donorPII').textContent = '';
+      }
+    } catch (_) {}
+  } catch (e) {
+    setBadge(document.getElementById('donorStatus'), 99);
+  }
+}
+
+async function checkRecipient() {
+  try {
+    await ensureContract();
+    const idStr = (document.getElementById('recipientLookupId').value || '').trim();
+    const r = await contract.recipients(ethers.toBigInt(idStr));
+    setBadge(document.getElementById('recipientStatus'), r.status);
+    // If verifier, fetch PII from IPFS using local CID mapping
+    try {
+      const isVerifier = await contract.verifiers(currentAccount);
+      const adminAddr = await contract.admin();
+      const isAdmin = currentAccount && adminAddr && currentAccount.toLowerCase() === adminAddr.toLowerCase();
+      if (isVerifier || isAdmin) {
+        const cid = r.ipfsCid;
+        if (cid && cid.length > 0) {
+          try {
+            const data = await fetchJSONFromCID(cid);
+            document.getElementById('recipientPII').textContent = `Name: ${data.fullName || '-'} | Contact: ${data.contact || '-'}`;
+          } catch (_) {
+            document.getElementById('recipientPII').textContent = 'Unable to fetch IPFS data.';
+          }
+        } else {
+          document.getElementById('recipientPII').textContent = 'No CID stored.';
+        }
+      } else {
+        document.getElementById('recipientPII').textContent = '';
+      }
+    } catch (_) {}
+  } catch (e) {
+    setBadge(document.getElementById('recipientStatus'), 99);
+  }
+}
+
+function setupEventListeners() {
+  if (!contract) return;
+
+  // 1. CLEANUP: Remove old listeners to prevent duplicates (stacking)
+  contract.removeAllListeners().then(() => {
+    console.log('Old event listeners removed.');
+  }).catch(e => console.warn('Listener cleanup:', e));
+
+  // 2. MATCH FOUND: Notify Donor, Recipient, AND Admin
+  contract.on('MatchFound', (donorId, recipientId, donorWallet, recipientWallet) => {
+    const dId = donorId.toString();
+    const rId = recipientId.toString();
+    const me = currentAccount ? currentAccount.toLowerCase() : '';
+    const dWallet = donorWallet.toLowerCase();
+    const rWallet = recipientWallet.toLowerCase();
+    const adminAddr = contractAdminAddress ? contractAdminAddress.toLowerCase() : '';
+
+    console.log(`Match Event: Donor ${dId} (${dWallet}) -> Recipient ${rId} (${rWallet})`);
+
+    // Notify Donor
+    if (me === dWallet) {
+      sendPushNotification('Match Found!', `Good news! You have been matched with Recipient #${rId}.`);
+      updateBalance(); // Update status UI
+    }
+
+    // Notify Recipient (THIS WAS MISSING/BROKEN)
+    if (me === rWallet) {
+      sendPushNotification('Match Found!', `Great news! An organ match has been found for Recipient #${rId}.`);
+      checkRecipient(); // Refresh UI to show Purple status
+    }
+
+    // Notify Admin
+    if (me === adminAddr) {
+      sendPushNotification('System Update', `New Match: Donor #${dId} linked to Recipient #${rId}.`);
+      fetchWaitlist(); // Refresh tables
+    }
+  });
+
+  // 3. REGISTRATION ALERTS
+  contract.on('DonorRegistered', (donorId, wallet) => {
+    const me = currentAccount ? currentAccount.toLowerCase() : '';
+    if (me === wallet.toLowerCase()) {
+      sendPushNotification('Registration Successful', `You are registered as Donor #${donorId}.`);
+    }
+  });
+
+  contract.on('RecipientRegistered', (recipientId, wallet) => {
+    const me = currentAccount ? currentAccount.toLowerCase() : '';
+    if (me === wallet.toLowerCase()) {
+      sendPushNotification('Registration Successful', `You are registered as Recipient #${recipientId}.`);
+    }
+  });
+
+  // 4. TOKEN REDEMPTION
+  contract.on('TokensRedeemed', (user, amount) => {
+    const me = currentAccount ? currentAccount.toLowerCase() : '';
+    if (me === user.toLowerCase()) {
+      sendPushNotification('Tokens Redeemed', `You successfully redeemed ${amount} tokens.`);
+      updateBalance();
+    }
+  });
+}
+
+async function checkAndSwitchNetwork() {
+  if (!window.ethereum) return;
+  
+  try {
+    const currentChainId = await window.ethereum.request({ method: 'eth_chainId' });
+    
+    if (currentChainId !== SEPOLIA_CHAIN_ID) {
+      console.log(`Wrong network detected: ${currentChainId}. Requesting switch to Sepolia...`);
+      await window.ethereum.request({
+        method: 'wallet_switchEthereumChain',
+        params: [{ chainId: SEPOLIA_CHAIN_ID }]
+      });
+      console.log('Successfully switched to Sepolia');
+    }
+  } catch (error) {
+    // Handle specific error codes
+    if (error.code === 4902) {
+      // Chain not added to MetaMask, try to add it
+      try {
+        await window.ethereum.request({
+          method: 'wallet_addEthereumChain',
+          params: [{
+            chainId: SEPOLIA_CHAIN_ID,
+            chainName: 'Sepolia Testnet',
+            nativeCurrency: { name: 'Sepolia ETH', symbol: 'ETH', decimals: 18 },
+            rpcUrls: ['https://rpc.sepolia.org'],
+            blockExplorerUrls: ['https://sepolia.etherscan.io']
+          }]
+        });
+      } catch (addError) {
+        throw new Error('Failed to add Sepolia network. Please add it manually in MetaMask.');
+      }
+    } else if (error.code === 4001) {
+      // User rejected the request
+      throw new Error('Network switch rejected. This DApp requires Sepolia Testnet.');
+    } else {
+      throw error;
+    }
+  }
+}
+
+async function connect() {
+  try {
+    if (typeof ethers === 'undefined') {
+      alert('Error: Ethers.js library is not loaded. Check index.html');
+      return;
+    }
+    if (!window.ethereum) {
+      alert('No wallet found. Please install MetaMask.');
+      return;
+    }
+    
+    // Ensure correct network before connecting
+    await checkAndSwitchNetwork();
+    
+    provider = new ethers.BrowserProvider(window.ethereum);
+    await provider.send('eth_requestAccounts', []);
+    signer = await provider.getSigner();
+    currentAccount = await signer.getAddress();
+    document.getElementById('account').textContent = currentAccount;
+
+    // Update header UI
+    const connectBtn = document.getElementById('connectBtn');
+    const userAddrSpan = document.getElementById('userAddress');
+    if (connectBtn) connectBtn.style.display = 'none';
+    if (userAddrSpan) {
+      const short = currentAccount.substring(0, 6) + '...' + currentAccount.substring(38);
+      userAddrSpan.textContent = short;
+    }
+
+    try {
+      await ensureContract();
+      // Set up event listeners only once after contract is initialized
+      setupEventListeners();
+      console.log('Contract and event listeners initialized');
+    } catch (e) { console.warn('contract init', e); }
+
+    await refreshRole();
+    await updateBalance();
+    await adaptUIAfterConnect();
+
+    // React to account/chain changes
+    if (window.ethereum) {
+      window.ethereum.on('accountsChanged', () => window.location.reload());
+      window.ethereum.on('chainChanged', () => window.location.reload());
+    }
+  } catch (e) {
+    console.error(e);
+    alert('Connection Failed: ' + e.message);
+  }
+}
+
+function hide(el) { if (el) el.style.display = 'none'; }
+function show(el) { if (el) el.style.display = ''; }
+
+async function adaptUIAfterConnect() {
+  try {
+    await ensureContract();
+
+    // 1. Check Admin or Verifier Status FIRST
+    const isAdmin = currentAccount && contractAdminAddress && currentAccount.toLowerCase() === contractAdminAddress.toLowerCase();
+    const isVerifier = await contract.verifiers(currentAccount);
+    if (isAdmin || isVerifier) {
+      console.log('User is Admin or Verifier. Switching to Admin View.');
+      switchView('view-admin');
+      return;
+    }
+
+    // 2. Then check existing Donor/Recipient registration
+    const donorId = await contract.donorIdByWallet(currentAccount);
+    const recipientId = await contract.recipientIdByWallet(currentAccount);
+
+    if (donorId && donorId.toString() !== '0') {
+      switchView('view-dashboard');
+      const idStr = donorId.toString();
+      const donorInput = document.getElementById('donorLookupId');
+      donorInput.value = idStr;
+      await checkDonor();
+      return;
+    }
+
+    if (recipientId && recipientId.toString() !== '0') {
+      switchView('view-dashboard');
+      const idStr = recipientId.toString();
+      const recInput = document.getElementById('recipientLookupId');
+      recInput.value = idStr;
+      await checkRecipient();
+      return;
+    }
+
+    // 3. Default to Registration
+    console.log('New user detected. Showing Registration view.');
+    switchView('view-registration');
+  } catch (e) {
+    console.warn('adaptUI error', e);
+  }
+}
+
+function switchView(viewId) {
+  console.log('switchView called with:', viewId);
+  console.log('Switching to view:', viewId);
+  
+  // Hide all views
+  document.querySelectorAll('.view-section').forEach(v => {
+    v.classList.remove('active');
+  });
+  // Remove active from all nav links
+  document.querySelectorAll('nav .nav-links a').forEach(a => a.classList.remove('active'));
+  
+  // Show selected view and activate corresponding nav link
+  const view = document.getElementById(viewId);
+  console.log('View element found:', view ? 'YES' : 'NO');
+  
+  if (view) {
+    view.classList.add('active');
+    console.log('Added active class to', viewId);
+    
+    // Activate corresponding nav link
+    if (viewId === 'view-registration') {
+      const navReg = document.getElementById('nav-reg');
+      if (navReg) navReg.classList.add('active');
+    } else if (viewId === 'view-dashboard') {
+      const navDash = document.getElementById('nav-dash');
+      if (navDash) navDash.classList.add('active');
+    } else if (viewId === 'view-admin') {
+      const navAdmin = document.getElementById('nav-admin');
+      if (navAdmin) navAdmin.classList.add('active');
+      console.log('Admin nav activated');
+    }
+  }
+}
+
+function wireUI() {
+  const btn = document.getElementById('connectBtn');
+  if (btn) {
+    console.log('Connect button found, attaching listener...');
+    btn.addEventListener('click', () => {
+      console.log('Connect button clicked');
+      connect();
+    });
+  } else {
+    console.error('Connect button NOT found in HTML');
+  }
+
+  // Tab switching
+  const navReg = document.getElementById('nav-reg');
+  const navDash = document.getElementById('nav-dash');
+  const navAdmin = document.getElementById('nav-admin');
+  
+  if (navReg) navReg.addEventListener('click', () => switchView('view-registration'));
+  if (navDash) navDash.addEventListener('click', () => switchView('view-dashboard'));
+  if (navAdmin) navAdmin.addEventListener('click', () => switchView('view-admin'));
+  
+  // Notifications toggle
+  const notifBtn = document.getElementById('notifBtn');
+  const notifPanel = document.getElementById('notifPanel');
+  const notifClose = document.getElementById('notifCloseBtn');
+  if (notifBtn && notifPanel) {
+    notifBtn.addEventListener('click', () => {
+      notifPanel.style.display = notifPanel.style.display === 'none' || !notifPanel.style.display ? 'block' : 'none';
+    });
+  }
+  if (notifClose && notifPanel) {
+    notifClose.addEventListener('click', () => { notifPanel.style.display = 'none'; });
+  }
+
+  // Help modal
+  const helpBtn = document.getElementById('helpBtn');
+  const helpModal = document.getElementById('helpModal');
+  const helpClose = document.getElementById('helpCloseBtn');
+  if (helpBtn && helpModal) {
+    helpBtn.addEventListener('click', () => { helpModal.style.display = 'block'; });
+  }
+  if (helpClose && helpModal) {
+    helpClose.addEventListener('click', () => { helpModal.style.display = 'none'; });
+  }
+
+  // Registration
+  document.getElementById('registerDonorBtn').addEventListener('click', registerDonorAction);
+  document.getElementById('registerRecipientBtn').addEventListener('click', registerRecipientAction);
+
+  document.getElementById('checkDonorBtn').addEventListener('click', checkDonor);
+  document.getElementById('checkRecipientBtn').addEventListener('click', checkRecipient);
+  document.getElementById('findMatchBtn').addEventListener('click', async () => {
+    const id = document.getElementById('donorLookupId').value.trim();
+    await matchOrganAction(id);
+  });
+
+  document.getElementById('verifyDonorBtn').addEventListener('click', async () => {
+    const id = document.getElementById('adminId').value.trim();
+    await verifyDonorAction(id);
+    await fetchWaitlist();
+  });
+  document.getElementById('verifyRecipientBtn').addEventListener('click', async () => {
+    const id = document.getElementById('adminId').value.trim();
+    await verifyRecipientAction(id);
+    await fetchWaitlist();
+  });
+  document.getElementById('completeDonationBtn').addEventListener('click', async () => {
+    const id = document.getElementById('adminId').value.trim();
+    await completeDonationAction(id);
+  });
+
+  document.getElementById('redeemBtn').addEventListener('click', redeemTokensAction);
+
+  const refreshBtn = document.getElementById('refreshWaitlistBtn');
+  if (refreshBtn) refreshBtn.addEventListener('click', fetchWaitlist);
+
+  // Delegated clicks for Verify buttons in tables
+  const donorsBody = document.getElementById('pendingDonorsBody');
+  const recipsBody = document.getElementById('pendingRecipientsBody');
+  if (donorsBody) donorsBody.addEventListener('click', async (e) => {
+    const t = e.target;
+    if (t && t.matches('button[data-action="verify-donor"]')) {
+      const id = t.getAttribute('data-id');
+      await verifyDonorAction(id);
+      await fetchWaitlist();
+    }
+  });
+  if (recipsBody) recipsBody.addEventListener('click', async (e) => {
+    const t = e.target;
+    if (t && t.matches('button[data-action="verify-recipient"]')) {
+      const id = t.getAttribute('data-id');
+      await verifyRecipientAction(id);
+      await fetchWaitlist();
+    }
+  });
+
+  const addVerifierBtn = document.getElementById('addVerifierBtn');
+  if (addVerifierBtn) addVerifierBtn.addEventListener('click', addVerifierAction);
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  console.log('App loaded, ethers available:', typeof ethers !== 'undefined');
+  if (PINATA_JWT === 'YOUR_JWT_HERE') {
+    setTimeout(() => alert('WARNING: Configure your Pinata JWT in app.js (PINATA_JWT) for IPFS functionality.'), 200);
+  }
+  wireUI();
+});
+
+// ===== Admin Waitlist Fetch =====
+async function fetchWaitlist() {
+  try {
+    await ensureContract();
+    const isVerifier = await contract.verifiers(currentAccount);
+    const isAdmin = currentAccount && contractAdminAddress && currentAccount.toLowerCase() === contractAdminAddress;
+
+    if (!isAdmin && !isVerifier) return; // Only stop if NEITHER admin nor verifier
+
+    const donorsBody = document.getElementById('pendingDonorsBody');
+    const recipsBody = document.getElementById('pendingRecipientsBody');
+    if (!donorsBody || !recipsBody) return;
+
+    donorsBody.innerHTML = '<tr><td colspan="4">Loading...</td></tr>';
+    recipsBody.innerHTML = '<tr><td colspan="5">Loading...</td></tr>';
+
+    const nextDonor = Number((await contract.nextDonorId()).toString());
+    const nextRecip = Number((await contract.nextRecipientId()).toString());
+
+    const donorRows = [];
+    for (let i = 1; i < nextDonor; i++) {
+      try {
+        const d = await contract.donors(i);
+        if (Number(d.status) === 0) {
+          donorRows.push(`<tr>
+            <td>${i}</td>
+            <td>${escapeHtml(d.bloodType)}</td>
+            <td>${escapeHtml(d.organ)}</td>
+            <td><button data-action="verify-donor" data-id="${i}">Verify</button></td>
+          </tr>`);
+        }
+      } catch (_) {}
+    }
+
+    const recipRows = [];
+    for (let i = 1; i < nextRecip; i++) {
+      try {
+        const r = await contract.recipients(i);
+        if (Number(r.status) === 0) {
+          recipRows.push(`<tr>
+            <td>${i}</td>
+            <td>${escapeHtml(r.bloodType)}</td>
+            <td>${escapeHtml(r.organNeeded)}</td>
+            <td>${Number(r.urgencyLevel)}</td>
+            <td><button data-action="verify-recipient" data-id="${i}">Verify</button></td>
+          </tr>`);
+        }
+      } catch (_) {}
+    }
+
+    donorsBody.innerHTML = donorRows.length ? donorRows.join('') : '<tr><td colspan="4">No pending donors</td></tr>';
+    recipsBody.innerHTML = recipRows.length ? recipRows.join('') : '<tr><td colspan="5">No pending recipients</td></tr>';
+  } catch (e) {
+    console.warn('fetchWaitlist error', e);
+  }
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+// ===== PUSH-like Notifications =====
+function sendPushNotification(title, body) {
+  try {
+    const list = document.getElementById('pushNotificationsList');
+    const panel = document.getElementById('notifPanel');
+    if (list) {
+      const card = document.createElement('div');
+      card.className = 'notif-card';
+      const h = document.createElement('h4');
+      h.textContent = title;
+      const p = document.createElement('p');
+      p.textContent = body;
+      card.appendChild(h); card.appendChild(p);
+      list.prepend(card);
+    }
+    if (panel && panel.style.display !== 'block') {
+      panel.style.display = 'block';
+    }
+    // Debug logging instead of blocking alert
+    console.log('[Notification]', title, body);
+  } catch (e) {
+    console.warn('push notify error', e);
+  }
+}
+
+
+</script>
+
+</body>
+
+</html>
